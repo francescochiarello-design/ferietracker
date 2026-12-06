@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ferie">
+<title>Ferie Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080810;--s1:#10101a;--s2:#181825;--s3:#20202e;--br:#28283a;
+  --tx:#e2e2ee;--mut:#5a5a72;--acc:#6c5ce7;--ok:#00d4a0;--warn:#f0b429;--bad:#f05050;
+  --p:#a09af5;--f:#f0b429;--fs:#d4a030;--r:#5a5a72;--rl:#00d4a0;
+  --mono:'DM Mono',monospace;--sans:'Syne',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%}
+body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:var(--sans)}
+button{cursor:pointer;font-family:var(--sans)}
+input,select{font-family:var(--mono)}
+
+.screen{display:none;flex-direction:column;height:100%;overflow:hidden}
+.screen.active{display:flex}
+
+.hdr{padding:52px 18px 14px;flex-shrink:0}
+.hdr-lbl{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--mut);font-weight:700}
+.hdr-title{font-size:26px;font-weight:800;line-height:1.1;margin-top:5px}
+.hdr-title span{color:var(--mut);font-weight:400}
+
+.content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 112px;display:flex;flex-direction:column;gap:12px}
+
+.card{background:var(--s1);border:1px solid var(--br);border-radius:18px;padding:16px}
+.card-lbl{font-size:10px;letter-spacing:2.5px;text-transform:uppercase;color:var(--mut);font-weight:700;margin-bottom:12px}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{grid-column:1/-1}
+.box{background:var(--s2);border-radius:13px;padding:14px}
+.box-tag{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--mut);font-weight:700}
+.box-val{font-family:var(--mono);font-size:28px;font-weight:500;margin-top:3px}
+.box-val.big{font-size:34px;color:var(--ok)}
+.box-sub{font-size:11px;color:var(--mut);margin-top:3px;font-family:var(--mono)}
+
+.bar{height:5px;background:var(--s3);border-radius:3px;overflow:hidden;margin-top:10px}
+.bar-fill{height:100%;width:0;background:var(--ok);border-radius:3px;transition:width .4s ease}
+.bar-fill.w{background:var(--warn)}.bar-fill.d{background:var(--bad)}
+
+.alert{display:flex;gap:10px;align-items:flex-start;padding:14px;border-radius:14px;border:1px solid var(--br)}
+.alert.ok{background:rgba(0,212,160,.09);border-color:rgba(0,212,160,.25)}
+.alert.warn{background:rgba(240,180,41,.09);border-color:rgba(240,180,41,.25)}
+.alert.bad{background:rgba(240,80,80,.09);border-color:rgba(240,80,80,.25)}
+.alert.info{background:rgba(108,92,231,.09);border-color:rgba(108,92,231,.25)}
+.a-ico{font-size:18px;flex-shrink:0;line-height:1.3}
+.a-msg{font-size:13px;font-weight:700;line-height:1.45}
+.alert.ok .a-msg{color:var(--ok)}.alert.warn .a-msg{color:var(--warn)}
+.alert.bad .a-msg{color:var(--bad)}.alert.info .a-msg{color:var(--p)}
+
+.stats-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--br)}
+.stats-row:last-child{border-bottom:none}
+.stats-l{font-size:13px;color:var(--mut)}
+.stats-r{font-family:var(--mono);font-size:13px;font-weight:500}
+
+.mnav{display:flex;align-items:center;gap:10px;margin-top:8px}
+.mnav-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--br);background:var(--s2);color:var(--tx);font-size:20px;display:flex;align-items:center;justify-content:center}
+.mnav-title{flex:1;text-align:center;font-size:16px;font-weight:800}
+
+.cal-heads{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px}
+.cal-head{text-align:center;font-size:10px;color:var(--mut);font-weight:700;letter-spacing:1px;padding:4px 0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+
+.day{
+  aspect-ratio:1;border-radius:10px;background:var(--s2);border:1.5px solid transparent;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  cursor:pointer;transition:opacity .1s;min-height:40px;
+}
+.day:active{opacity:.7}
+.day.empty{background:transparent;cursor:default;pointer-events:none}
+/* ── STILE STATI GIORNO — unico punto da modificare per colori/aspetto ── */
+.day.today{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset;font-weight:700}
+.day.weekend{background:var(--s3,rgba(255,255,255,.03))}
+.day:not(.P):not(.F):not(.FS):not(.R):not(.RL):not(.RLH):not(.FSH):not(.empty) .day-n{opacity:.6}
+.day-n{font-size:13px;font-weight:700}
+.day-s{font-size:9px;font-weight:700;letter-spacing:.5px}
+.day.P{background:rgba(160,154,245,.13);border-color:rgba(160,154,245,.3)}.day.P .day-s{color:var(--p)}
+.day.F{background:rgba(240,180,41,.13);border-color:rgba(240,180,41,.3)}.day.F .day-s{color:var(--f)}
+.day.FS{background:rgba(212,160,48,.1);border-color:rgba(212,160,48,.25)}.day.FS .day-s{color:var(--fs)}
+.day.R{background:rgba(90,90,114,.1);border-color:rgba(90,90,114,.25)}.day.R .day-s{color:var(--r)}
+.day.RL{background:rgba(0,212,160,.13);border-color:rgba(0,212,160,.3)}.day.RL .day-s{color:var(--rl)}
+.day.RLH{background:rgba(0,212,160,.05);border-color:rgba(0,212,160,.18);border-style:dashed}.day.RLH .day-s{color:var(--rl);opacity:.85;font-size:8px}
+.day.FSH{background:rgba(212,160,48,.05);border-color:rgba(212,160,48,.2);border-style:dashed}.day.FSH .day-s{color:var(--fs);opacity:.85;font-size:8px}
+.ced-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px 10px;font-size:13px;align-items:center}
+.ced-grid .h{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut);font-weight:700;text-align:right}
+.ced-grid .l{color:var(--mut)}.ced-grid .v{font-family:var(--mono);text-align:right}
+.ev-del{background:none;border:none;color:var(--bad);font-size:14px;margin-left:8px;padding:2px 4px}
+
+.cfg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 0;border-bottom:1px solid var(--br)}
+.cfg-row:last-child{border-bottom:none}
+.cfg-t1{font-size:14px;font-weight:700}
+.cfg-t2{font-size:11px;color:var(--mut);margin-top:3px}
+.cfg-inp{width:110px;background:var(--s2);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-family:var(--mono);font-size:15px;padding:9px 10px;text-align:right}
+.cfg-sel{background:var(--s2);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-family:var(--sans);font-size:13px;font-weight:600;padding:9px 10px}
+
+.btn{width:100%;padding:15px;border:none;border-radius:14px;font-size:14px;font-weight:800;letter-spacing:.3px}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.grn{background:var(--ok);color:#062d27}
+.btn.imp{background:rgba(108,92,231,.18);border:1px solid rgba(108,92,231,.35);color:var(--p)}
+.btn.dng{background:rgba(240,80,80,.13);border:1px solid rgba(240,80,80,.28);color:var(--bad)}
+.btn.muted{background:var(--s3);border:1px solid var(--br);color:var(--tx)}
+.note{font-size:12px;color:var(--mut);line-height:1.5;margin-top:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mt8{margin-top:8px}
+.mt10{margin-top:10px}
+
+#import-result{margin-top:10px}
+#file-input{display:none}
+#csv-fallback{display:none;margin-top:10px}
+#csv-text{width:100%;min-height:160px;background:var(--s2);color:var(--tx);border:1px solid var(--br);border-radius:12px;padding:12px;font-family:var(--mono);font-size:11px;resize:vertical}
+
+.bnav{
+  position:fixed;bottom:0;left:0;right:0;
+  background:rgba(8,8,16,.96);border-top:1px solid var(--br);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  display:flex;padding:8px 0 26px;z-index:40;
+}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;color:var(--mut);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;transition:color .2s;cursor:pointer}
+.tab.active{color:var(--acc)}
+.tab-ico{font-size:22px}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:50;opacity:0;pointer-events:none;transition:opacity .2s ease}
+.overlay.open{opacity:1;pointer-events:auto}
+
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:51;
+  background:var(--s1);border-top:1px solid var(--br);border-radius:22px 22px 0 0;
+  padding:14px 16px 38px;
+  transform:translateY(100%);
+  transition:transform .25s cubic-bezier(.32,0,.67,0);
+  will-change:transform;
+}
+.sheet.open{transform:translateY(0);transition:transform .28s cubic-bezier(.33,1,.68,1)}
+
+.sheet-handle{width:40px;height:4px;background:var(--br);border-radius:2px;margin:0 auto 16px}
+.sheet-title{font-size:17px;font-weight:800}
+.sheet-sub{font-size:12px;color:var(--mut);margin:4px 0 16px;font-family:var(--mono)}
+
+.stati{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.stato-btn{
+  background:var(--s2);border:1.5px solid var(--br);border-radius:16px;color:var(--tx);
+  padding:14px 6px 12px;display:flex;flex-direction:column;align-items:center;gap:4px;
+  transition:transform .1s,box-shadow .1s;min-height:72px;
+}
+.stato-btn:active{transform:scale(.93)}
+.stato-btn.selected{box-shadow:0 0 0 2px currentColor}
+.stato-btn .s-c{font-size:18px;font-weight:900}
+.stato-btn .s-l{font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut);font-weight:800}
+.stato-btn[data-s="P"] .s-c{color:var(--p)}
+.stato-btn[data-s="F"] .s-c{color:var(--f)}
+.stato-btn[data-s="FS"] .s-c{color:var(--fs)}
+.stato-btn[data-s="R"] .s-c{color:var(--r)}
+.stato-btn[data-s="RL"] .s-c{color:var(--rl)}
+
+.rol-hours{display:none;margin-top:14px;padding:14px;background:var(--s2);border-radius:14px;border:1px solid var(--br)}
+.rol-hours.open{display:block}
+.rol-hours-lbl{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--mut);font-weight:700;margin-bottom:10px}
+.rol-hours-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.h-btn{background:var(--s3);border:1.5px solid var(--br);border-radius:12px;color:var(--tx);padding:12px 4px;font-family:var(--mono);font-size:15px;font-weight:700;transition:transform .1s}
+.h-btn:active{transform:scale(.93)}
+.h-btn.selected{background:rgba(0,212,160,.18);border-color:var(--rl);color:var(--rl)}
+
+/* ── Verifica Cedolino — classi replicate fedelmente dal mockup approvato ── */
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 12px 5px 8px;width:fit-content}
+.pill .dot{width:7px;height:7px;border-radius:50%}
+.pill .txt{font-size:11px;font-weight:700}
+.pill.neutro{background:var(--s2)}.pill.neutro .dot{background:var(--mut)}.pill.neutro .txt{color:var(--mut)}
+.pill.ok{background:rgba(0,212,160,.13)}.pill.ok .dot{background:var(--ok)}.pill.ok .txt{color:var(--ok)}
+.pill.warn{background:rgba(240,180,41,.13)}.pill.warn .dot{background:var(--warn)}.pill.warn .txt{color:var(--warn)}
+.hdr .pill{margin-top:9px}
+
+.riga{padding:12px 0;border-bottom:1px solid var(--br)}
+.riga:last-child{border-bottom:none}
+.riga-top{display:flex;align-items:center;justify-content:space-between}
+.riga-k{font-size:13px;font-weight:700}
+.riga-icon{width:16px;height:16px}
+.riga-icon.ok{color:var(--ok)}.riga-icon.warn{color:var(--warn)}
+.cmp{margin-top:7px;display:flex;flex-direction:column;gap:4px}
+.cmp-l{display:flex;justify-content:space-between;font-size:12px}
+.cmp-l .lb{color:var(--mut);font-weight:600}
+.cmp-l .val{font-family:var(--mono)}
+.cmp-l.off .val{color:var(--warn)}
+
+.riga-espansa{background:rgba(240,180,41,.06);border-radius:10px;margin-top:10px;padding:11px 12px;display:flex;flex-direction:column;gap:10px}
+.diff-line{display:flex;align-items:center;justify-content:space-between}
+.diff-txt{font-family:var(--mono);font-size:12px;color:var(--warn);font-weight:700}
+.btn-detail{background:var(--acc);border:none;color:#fff;border-radius:10px;padding:10px 13px;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--br);border-radius:20px;padding:6px 11px 6px 8px;font-size:11px;color:var(--mut);font-weight:600}
+.chip .radio{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--mut);flex-shrink:0}
+.chip.on{background:rgba(108,92,231,.15);border-color:var(--acc);color:var(--tx)}
+.chip.on .radio{border-color:var(--acc);background:var(--acc);box-shadow:inset 0 0 0 2.5px var(--s1)}
+
+.nota-ta{width:100%;background:var(--s2);border:1px solid var(--br);border-radius:10px;color:var(--tx);
+  font-family:var(--sans);font-size:12px;padding:9px 10px;resize:none}
+.nota-ta::placeholder{color:var(--mut)}
+</style>
+</head>
+<body>
+
+<!-- OGGI -->
+<div class="screen active" id="scr-oggi">
+  <div class="hdr">
+    <div class="hdr-lbl">Ferie Tracker</div>
+    <div class="hdr-title" id="oggi-title">— <span></span></div>
+  </div>
+  <div class="content">
+    <div id="alert-stato"></div>
+    <div id="alert-piano"></div>
+    <div class="card">
+      <div class="card-lbl">Saldo ferie</div>
+      <div class="grid2">
+        <div class="box full">
+          <div class="box-tag">Totale <span style="color:var(--p);font-size:8px">previsionale</span></div>
+          <div class="box-val big" id="sal-tot">—</div>
+          <div class="box-sub" id="sal-sub">—</div>
+          <div class="bar"><div class="bar-fill" id="prog"></div></div>
+        </div>
+        <div class="box">
+          <div class="box-tag">A.P.</div>
+          <div class="box-val" id="sal-ap">—</div>
+        </div>
+        <div class="box">
+          <div class="box-tag">A.C.</div>
+          <div class="box-val" id="sal-ac">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-lbl">Saldo ROL previsionale</div>
+      <div class="grid2">
+        <div class="box full">
+          <div class="box-tag">Ore <span style="color:var(--p);font-size:8px">previsionale</span></div>
+          <div class="box-val big" id="rol-tot" style="color:var(--rl)">—</div>
+          <div class="box-sub" id="rol-sub">—</div>
+        </div>
+        <div class="box"><div class="box-tag">A.P.</div><div class="box-val" id="rol-ap">—</div></div>
+        <div class="box"><div class="box-tag">A.C.</div><div class="box-val" id="rol-ac">—</div></div>
+      </div>
+      <div id="alert-rol" class="mt10"></div>
+    </div>
+    <div class="card">
+      <div class="card-lbl">Saldo ex festività previsionale</div>
+      <div class="grid2">
+        <div class="box full">
+          <div class="box-tag">Ore <span style="color:var(--p);font-size:8px">previsionale</span></div>
+          <div class="box-val big" id="ex-tot" style="color:var(--fs)">—</div>
+          <div class="box-sub" id="ex-sub">—</div>
+        </div>
+        <div class="box"><div class="box-tag">A.P.</div><div class="box-val" id="ex-ap">—</div></div>
+        <div class="box"><div class="box-tag">A.C.</div><div class="box-val" id="ex-ac">—</div></div>
+      </div>
+    </div>
+    <div class="card" id="ced-card"></div>
+    <div class="card" id="oggi-dett"></div>
+  </div>
+</div>
+
+<!-- MESE -->
+<div class="screen" id="scr-mese">
+  <div class="hdr">
+    <div class="hdr-lbl">Calendario</div>
+    <div class="mnav">
+      <button class="mnav-btn" id="prev-m">‹</button>
+      <div class="mnav-title" id="mese-title">—</div>
+      <button class="mnav-btn" id="next-m">›</button>
+    </div>
+  </div>
+  <div class="content">
+    <div class="card" style="padding:14px">
+      <div class="cal-heads">
+        <div class="cal-head">L</div><div class="cal-head">M</div><div class="cal-head">M</div>
+        <div class="cal-head">G</div><div class="cal-head">V</div><div class="cal-head">S</div>
+        <div class="cal-head">D</div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+    <div class="card" id="mese-stats"></div>
+  </div>
+</div>
+
+<!-- CONFIG -->
+<div class="screen" id="scr-cfg">
+  <div class="hdr">
+    <div class="hdr-lbl">Configurazione</div>
+    <div class="hdr-title">Impostazioni</div>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-lbl">Anno e contratto</div>
+      <p class="note" style="margin:-4px 0 4px">Valori A.P. = colonna "anno precedente" del cedolino di gennaio. Ferie in giorni, ex festività e ROL in ore, come in busta paga.</p>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">Anno tracker</div><div class="cfg-t2">Cambia ogni anno (bisestili inclusi)</div></div>
+        <input class="cfg-inp" id="cfg-anno" type="number" step="1">
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">Ferie A.P. (gg)</div><div class="cfg-t2">Residuo anno precedente</div></div>
+        <input class="cfg-inp" id="cfg-ap" type="number" step="0.01">
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">Ferie annue (gg)</div><div class="cfg-t2">Da contratto · maturano ogni mese</div></div>
+        <input class="cfg-inp" id="cfg-fa" type="number" step="1">
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">Coefficiente F</div><div class="cfg-t2">Giorni scalati per giornata di ferie (8 h)</div></div>
+        <input class="cfg-inp" id="cfg-co" type="number" step="0.01">
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">Ex festività A.P. (ore)</div><div class="cfg-t2">Residuo anno precedente</div></div>
+        <input class="cfg-inp" id="cfg-exap" type="number" step="0.01">
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">Ex festività annue (ore)</div><div class="cfg-t2">Da contratto · maturano ogni mese</div></div>
+        <input class="cfg-inp" id="cfg-exannui" type="number" step="0.01">
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">ROL A.P. (ore)</div><div class="cfg-t2">Residuo anno precedente</div></div>
+        <input class="cfg-inp" id="cfg-rolap" type="number" step="0.01">
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">ROL annui (ore)</div><div class="cfg-t2">Da contratto · maturano ogni mese</div></div>
+        <input class="cfg-inp" id="cfg-rolannui" type="number" step="0.01">
+      </div>
+      <button class="btn pri mt10" id="btn-salva-cfg">Salva impostazioni</button>
+    </div>
+
+    <div class="card">
+      <div class="card-lbl">Piano ferie</div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">Giorni pianificati</div></div>
+        <input class="cfg-inp" id="cfg-pf" type="number" step="1">
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-t1">Entro il mese di</div></div>
+        <select class="cfg-sel" id="cfg-mo"></select>
+      </div>
+      <button class="btn pri mt10" id="btn-salva-piano">Aggiorna piano</button>
+    </div>
+
+    <div class="card">
+      <div class="card-lbl">Movimenti da cedolino</div>
+      <p class="note" style="margin:-4px 0 6px">Ciò che il cedolino toglie o aggiunge senza un giorno di calendario: ROL o ex festività pagati, ore di permesso dentro un giorno di presenza, rettifiche. Valore negativo = tolto dal saldo. Mese = cedolino in cui compare.</p>
+      <div class="cfg-row"><div class="cfg-t1">Cedolino di</div><select class="cfg-sel" id="ev-mese"></select></div>
+      <div class="cfg-row"><div class="cfg-t1">Saldo</div><select class="cfg-sel" id="ev-conto"></select></div>
+      <div class="cfg-row"><div class="cfg-t1">Valore</div><input class="cfg-inp" id="ev-valore" type="number" step="0.01" placeholder="-27"></div>
+      <div class="cfg-row"><div class="cfg-t1">Nota</div><input class="cfg-inp" style="width:170px;text-align:left;font-family:var(--sans);font-size:13px" id="ev-nota" type="text" placeholder="es. ROL pagati"></div>
+      <button class="btn pri mt10" id="btn-add-ev">Aggiungi movimento</button>
+      <div id="ev-lista" class="mt10"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-lbl">Backup dati</div>
+      <div class="row2">
+        <button class="btn grn" id="btn-export">⬇ Esporta CSV</button>
+        <button class="btn imp" id="btn-import">⬆ Importa CSV</button>
+      </div>
+      <input type="file" id="file-input" accept=".csv,text/csv">
+      <p class="note">Su iPhone: premi Esporta → si apre il pannello di condivisione iOS → scegli "Salva su File" per salvarlo in iCloud o sull'iPhone. Per ripristinare usa "Importa CSV".</p>
+      <div id="csv-fallback">
+        <p class="note" style="color:var(--warn)">Il download automatico non è disponibile. Copia il testo qui sotto e salvalo come file .csv:</p>
+        <textarea id="csv-text" readonly></textarea>
+      </div>
+      <div id="import-result"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-lbl">Dati</div>
+      <button class="btn dng" id="btn-reset">Reset dati anno corrente</button>
+      <p class="note">Cancella giorni e movimenti dell'anno selezionato. Le impostazioni e i dati degli altri anni restano intatti.</p>
+    </div>
+  </div>
+</div>
+
+<!-- VERIFICA -->
+<div class="screen" id="scr-verifica">
+  <div class="hdr">
+    <div class="hdr-lbl">Verifica</div>
+    <div class="mnav">
+      <button class="mnav-btn" id="prev-mv">‹</button>
+      <div class="mnav-title" id="verifica-title">—</div>
+      <button class="mnav-btn" id="next-mv">›</button>
+    </div>
+    <div id="verifica-pill"></div>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-lbl">Confronto con cedolino</div>
+      <div id="verifica-righe"></div>
+      <p class="note">Inserisci i saldi del cedolino di questo mese: ferie in giorni, ROL in ore (somma "anno corrente" + "anno precedente"). Il cedolino di un mese matura anche quel mese, ma scala le assenze del mese prima.</p>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bnav">
+  <div class="tab active" data-tab="oggi"><span class="tab-ico">📊</span>Oggi</div>
+  <div class="tab" data-tab="mese"><span class="tab-ico">📅</span>Mese</div>
+  <div class="tab" data-tab="cfg"><span class="tab-ico">⚙️</span>Config</div>
+  <div class="tab" data-tab="verifica"><span class="tab-ico">✓</span>Verifica</div>
+</div>
+
+<!-- SHEET -->
+<div class="overlay" id="overlay"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-title" id="sheet-title">—</div>
+  <div class="sheet-sub" id="sheet-sub">—</div>
+  <div class="stati">
+    <button class="stato-btn" data-s="P"><span class="s-c">P</span><span class="s-l">Presenza</span></button>
+    <button class="stato-btn" data-s="F"><span class="s-c">F</span><span class="s-l">Ferie</span></button>
+    <button class="stato-btn" data-s="FS"><span class="s-c">FS</span><span class="s-l">Ex fest.</span></button>
+    <button class="stato-btn" data-s="R"><span class="s-c">R</span><span class="s-l">Riposo</span></button>
+    <button class="stato-btn" data-s="RL"><span class="s-c">RL</span><span class="s-l">ROL</span></button>
+  </div>
+  <div class="rol-hours" id="rol-hours">
+    <div class="rol-hours-lbl" id="ore-lbl">Quante ore?</div>
+    <div class="rol-hours-grid">
+      <button class="h-btn" data-h="1">1h</button>
+      <button class="h-btn" data-h="2">2h</button>
+      <button class="h-btn" data-h="3">3h</button>
+      <button class="h-btn" data-h="4">4h</button>
+      <button class="h-btn" data-h="5">5h</button>
+      <button class="h-btn" data-h="6">6h</button>
+      <button class="h-btn" data-h="7">7h</button>
+      <button class="h-btn" data-h="8">8h</button>
+    </div>
+    <p class="note" style="margin-top:10px">Tap breve su RL o FS = giornata intera (8h). Tap lungo = scegli le ore.</p>
+  </div>
+  <button class="btn muted mt10" id="btn-clear">Rimuovi stato</button>
+  <p class="note">Nei periodi di ferie segna R i giorni che sarebbero stati di riposo: il cedolino scala solo i giorni lavorativi.</p>
+</div>
+
+<script>
+/**
+ * FerieEngine.VerificaCedolino
+ * Bounded Context "Verifica Cedolino" — Dominio + Application Layer.
+ *
+ * Fonte di verità: LINGUAGGIO_DOMINIO.md, ENGINE_CONTRACT.md.
+ * Nessun riferimento a UI, persistenza concreta, o localStorage in questo file.
+ *
+ * Stile: funzioni pure + oggetti immutabili (Object.freeze), coerente con
+ * FerieEngine.calcola (stesso input -> stesso output, nessuna mutazione).
+ */
+const VerificaCedolino = (function () {
+  'use strict';
+
+  // ───────────────────────────────────────────────────────────
+  // Value Object: Causa
+  // ───────────────────────────────────────────────────────────
+  const Causa = Object.freeze({
+    NESSUNA: 'Nessuna',
+    PERMESSO_ORARIO: 'PermessoOrario',
+    ARROTONDAMENTO: 'Arrotondamento',
+    MATURAZIONE_DIVERSA: 'MaturazioneDiversa',
+  });
+
+  function isCausaValida(c) {
+    return Object.values(Causa).includes(c);
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // Value Object: PeriodoMensile — {anno, mese}, mese 0-11
+  // ───────────────────────────────────────────────────────────
+  function creaPeriodoMensile(anno, mese) {
+    if (!Number.isInteger(anno) || !Number.isInteger(mese) || mese < 0 || mese > 11) {
+      throw new Error('PeriodoMensile non valido: anno/mese fuori range');
+    }
+    return Object.freeze({ anno, mese });
+  }
+
+  function chiavePeriodo(periodo) {
+    return `${periodo.anno}-${String(periodo.mese).padStart(2, '0')}`;
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // Value Object: terna Ferie AP / Ferie AC / ROL
+  // Usato sia per CedolinoDichiarato sia per AppSnapshot — stessa forma,
+  // significato diverso (dichiarato dall'utente vs calcolato dall'app).
+  // ───────────────────────────────────────────────────────────
+  function creaTerna({ ap, ac, rol }) {
+    [ap, ac, rol].forEach((v) => {
+      if (typeof v !== 'number' || Number.isNaN(v)) {
+        throw new Error('Terna non valida: ap/ac/rol devono essere numeri');
+      }
+    });
+    return Object.freeze({ ap, ac, rol });
+  }
+
+  // Confronto a tolleranza fissa (necessità tecnica di floating point,
+  // non una regola di dominio): i valori cedolino sono sempre a 2 decimali.
+  const EPSILON = 0.005;
+  function ternaCoincide(a, b) {
+    return (
+      Math.abs(a.ap - b.ap) < EPSILON &&
+      Math.abs(a.ac - b.ac) < EPSILON &&
+      Math.abs(a.rol - b.rol) < EPSILON
+    );
+  }
+  // Confronto per singolo valore, stessa tolleranza — evita che i consumatori
+  // (UI compresa) ricopino la soglia invece di riusarla.
+  function valoriCoincidono(a, b) {
+    return Math.abs(a - b) < EPSILON;
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // Value Object diagnostici: EngineVersion, ConfigHash
+  // ConfigHash: hash solo sui parametri che incidono su calcSaldi/calcSaldiROL
+  // (ap, fa, co, exAP, exAnnui, rolAnnuiH, rolAPH) — esclusi pf, mo (piano ferie).
+  // ───────────────────────────────────────────────────────────
+  function calcolaConfigHash(cfg) {
+    const rilevante = {
+      ap: cfg.ap, fa: cfg.fa, co: cfg.co, exAP: cfg.exAP, exAnnui: cfg.exAnnui,
+      rolAnnuiH: cfg.rolAnnuiH, rolAPH: cfg.rolAPH,
+    };
+    const s = JSON.stringify(rilevante);
+    let h = 0;
+    for (let i = 0; i < s.length; i++) {
+      h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+    }
+    return 'cfg_' + (h >>> 0).toString(16);
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // Esito — derivato, mai persistito
+  // ───────────────────────────────────────────────────────────
+  const Esito = Object.freeze({ COINCIDE: 'Coincide', CON_DIFFERENZE: 'ConDifferenze' });
+
+  function calcolaEsito(cedolinoDichiarato, appSnapshot) {
+    return ternaCoincide(cedolinoDichiarato, appSnapshot) ? Esito.COINCIDE : Esito.CON_DIFFERENZE;
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // Entity: Compilazione (rappresentata come bozza dentro VerificaMensile)
+  // Stato: {ap: number|null, ac: number|null, rol: number|null}
+  // "Aperta" == almeno un campo valorizzato; "Chiusa" == tutti null.
+  // ───────────────────────────────────────────────────────────
+  const BOZZA_VUOTA = Object.freeze({ ap: null, ac: null, rol: null });
+
+  function bozzaCompleta(bozza) {
+    return bozza.ap !== null && bozza.ac !== null && bozza.rol !== null;
+  }
+
+  function bozzaAperta(bozza) {
+    return bozza.ap !== null || bozza.ac !== null || bozza.rol !== null;
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // Aggregate Root: VerificaMensile
+  //
+  // Stato:
+  //  - periodo: PeriodoMensile
+  //  - bozza: {ap, ac, rol} (Compilazione in corso, eventualmente vuota)
+  //  - ultimaCompilazioneCompletata: null | {
+  //        cedolinoDichiarato, appSnapshot, engineVersion, configHash, esito, quando
+  //    }
+  //  - causa: Causa (default Nessuna)
+  //  - nota: string|null
+  //  - archiviata: boolean
+  // ───────────────────────────────────────────────────────────
+  function creaVerificaMensileVuota(periodo) {
+    return Object.freeze({
+      periodo,
+      bozza: BOZZA_VUOTA,
+      ultimaCompilazioneCompletata: null,
+      causa: Causa.NESSUNA,
+      nota: null,
+      archiviata: false,
+    });
+  }
+
+  function esitoCorrente(state) {
+    return state.ultimaCompilazioneCompletata ? state.ultimaCompilazioneCompletata.esito : null;
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // USE CASE 1 — CompletaCompilazione (scrittura)
+  //
+  // Un solo Use Case per l'intero ciclo di vita della Compilazione (ADR-001).
+  // Invocabile ripetutamente: se la terna non è ancora completa, aggiorna solo
+  // la bozza; se si completa, congela snapshot/esito ed emette l'evento.
+  //
+  // Dipendenza esplicita: otteniValoreLive(periodo) -> {ap, ac, rol}
+  // È la lettura in sola lettura di FerieEngine (Valore live), iniettata
+  // per non accoppiare il dominio a FerieEngine concreto.
+  // ───────────────────────────────────────────────────────────
+  function completaCompilazione(state, valoriParziali, deps) {
+    if (state.archiviata) {
+      throw new Error('Impossibile compilare: VerificaMensile archiviata');
+    }
+    // Base di partenza della bozza: se una Compilazione è già aperta, riparte
+    // da lì; altrimenti, se esiste un CedolinoDichiarato precedente, riparte
+    // da quello (rettifica di un singolo valore, senza dover reinserire la
+    // terna intera) — coerente con "modifico UN valore (RETTIFICA)" del
+    // diagramma di stato. Solo se non c'è nulla di precedente si parte vuoti.
+    const base = bozzaAperta(state.bozza)
+      ? state.bozza
+      : state.ultimaCompilazioneCompletata
+        ? state.ultimaCompilazioneCompletata.cedolinoDichiarato
+        : BOZZA_VUOTA;
+    const bozzaAggiornata = Object.freeze({ ...base, ...valoriParziali });
+
+    if (!bozzaCompleta(bozzaAggiornata)) {
+      return {
+        state: Object.freeze({ ...state, bozza: bozzaAggiornata }),
+        eventi: [],
+      };
+    }
+
+    // Invariante 7 — completezza: i tre valori sono presenti, si genera l'evento.
+    const cedolinoDichiarato = creaTerna(bozzaAggiornata);
+
+    // Valore live da FerieEngine (dipendenza esterna, sola lettura).
+    const live = deps.otteniValoreLive(state.periodo);
+    const appSnapshot = creaTerna(live.terna); // invariante 4 — immutabile una volta creato
+    const engineVersion = live.engineVersion;
+    const configHash = calcolaConfigHash(live.cfg); // invariante 6 — congelato con lo snapshot
+
+    const esito = calcolaEsito(cedolinoDichiarato, appSnapshot);
+
+    const compilazioneCompletata = Object.freeze({
+      cedolinoDichiarato,
+      appSnapshot,
+      engineVersion,
+      configHash,
+      esito,
+      quando: deps.adesso(),
+    });
+
+    // Invariante 2 — coerenza Causa/Esito: una rettifica che porta a
+    // Esito.COINCIDE azzera automaticamente una Causa precedente (non può
+    // sopravvivere una Causa su un esito che non è più ConDifferenze).
+    // Invariante 3 conseguente: azzerando la Causa, azzera anche la Nota.
+    const causaCoerente = esito === Esito.CON_DIFFERENZE ? state.causa : Causa.NESSUNA;
+    const notaCoerente = causaCoerente === Causa.NESSUNA ? null : state.nota;
+
+    const nuovoState = Object.freeze({
+      ...state,
+      bozza: BOZZA_VUOTA, // invariante 5 — la Compilazione si richiude dopo il completamento
+      ultimaCompilazioneCompletata: compilazioneCompletata,
+      causa: causaCoerente,
+      nota: notaCoerente,
+    });
+
+    return {
+      state: nuovoState,
+      eventi: [{ tipo: 'CompilazioneCompletata', periodo: state.periodo, payload: compilazioneCompletata }],
+    };
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // USE CASE 2 — AssegnaCausa (scrittura)
+  // Precondizione (invariante 2): Esito corrente = ConDifferenze.
+  // ───────────────────────────────────────────────────────────
+  function assegnaCausa(state, causa) {
+    if (!isCausaValida(causa)) {
+      throw new Error('Causa non valida: ' + causa);
+    }
+    if (esitoCorrente(state) !== Esito.CON_DIFFERENZE) {
+      throw new Error('Impossibile assegnare una Causa: Esito corrente non è ConDifferenze');
+    }
+    // Invariante 3: azzerare la Causa (-> Nessuna) azzera anche la Nota.
+    const nota = causa === Causa.NESSUNA ? null : state.nota;
+    const nuovoState = Object.freeze({ ...state, causa, nota });
+    return {
+      state: nuovoState,
+      eventi: [{ tipo: 'CausaAssegnata', periodo: state.periodo, payload: { causa } }],
+    };
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // USE CASE 3 — AggiornaNota (scrittura)
+  // Precondizione (invariante 3): Causa già assegnata (≠ Nessuna).
+  // ───────────────────────────────────────────────────────────
+  function aggiornaNota(state, testo) {
+    if (state.causa === Causa.NESSUNA) {
+      throw new Error('Impossibile aggiornare la Nota: nessuna Causa assegnata');
+    }
+    const nuovoState = Object.freeze({ ...state, nota: testo });
+    return {
+      state: nuovoState,
+      eventi: [{ tipo: 'NotaAggiornata', periodo: state.periodo, payload: { nota: testo } }],
+    };
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // USE CASE 4 — ArchiviaVerifica (scrittura)
+  // Non elimina nulla — solo un flag di rilevanza corrente.
+  // ───────────────────────────────────────────────────────────
+  function archiviaVerifica(state) {
+    const nuovoState = Object.freeze({ ...state, archiviata: true });
+    return {
+      state: nuovoState,
+      eventi: [{ tipo: 'VerificaArchiviata', periodo: state.periodo, payload: {} }],
+    };
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // USE CASE 5 — ConsultaStatoVerifica (lettura)
+  // fresh: mai persistito, ricalcolato confrontando AppSnapshot con
+  // il Valore live prodotto ORA da FerieEngine.
+  // ───────────────────────────────────────────────────────────
+  function consultaStatoVerifica(state, deps) {
+    const ucc = state.ultimaCompilazioneCompletata;
+    let fresh = null;
+    if (ucc) {
+      const live = deps.otteniValoreLive(state.periodo);
+      fresh = ternaCoincide(ucc.appSnapshot, creaTerna(live.terna));
+    }
+    return Object.freeze({
+      periodo: state.periodo,
+      esito: esitoCorrente(state),
+      causa: state.causa,
+      nota: state.nota,
+      bozzaAperta: bozzaAperta(state.bozza),
+      bozza: state.bozza,
+      archiviata: state.archiviata,
+      fresh,
+      appSnapshot: ucc ? ucc.appSnapshot : null,
+      cedolinoDichiarato: ucc ? ucc.cedolinoDichiarato : null,
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────
+  // USE CASE 6 — ElencaStatiVerifica (lettura)
+  // Stato sintetico su più periodi — nessuna Causa/Nota, nessun fresh
+  // (costo di N chiamate a FerieEngine non richiesto per una vista d'insieme).
+  // ───────────────────────────────────────────────────────────
+  function elencaStatiVerifica(states) {
+    return states.map((state) =>
+      Object.freeze({
+        periodo: state.periodo,
+        esito: esitoCorrente(state),
+        bozzaAperta: bozzaAperta(state.bozza),
+        archiviata: state.archiviata,
+      })
+    );
+  }
+
+  return Object.freeze({
+    // VO / costanti
+    Causa,
+    Esito,
+    creaPeriodoMensile,
+    chiavePeriodo,
+    creaTerna,
+    calcolaConfigHash,
+    calcolaEsito,
+    valoriCoincidono,
+    // Aggregate
+    creaVerificaMensileVuota,
+    esitoCorrente,
+    // Use case
+    completaCompilazione,
+    assegnaCausa,
+    aggiornaNota,
+    archiviaVerifica,
+    consultaStatoVerifica,
+    elencaStatiVerifica,
+  });
+})();
+</script>
+
+<script>
+const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const GGN=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
+const STATI=['P','F','FS','R','RL'];
+const SOGLIE=[20.3,20,19.5,19,18.5,18.5,19.5,21,20,18,16,14];
+const CONTI=[
+  {k:'ferieAP',lbl:'Ferie A.P. (gg)'},{k:'ferieAC',lbl:'Ferie A.C. (gg)'},
+  {k:'exAP',lbl:'Ex fest. A.P. (ore)'},{k:'exAC',lbl:'Ex fest. A.C. (ore)'},
+  {k:'rolAP',lbl:'ROL A.P. (ore)'},{k:'rolAC',lbl:'ROL A.C. (ore)'}
+];
+
+// Valori A.P. = colonna "anno precedente" del cedolino di gennaio.
+// Ferie in giorni; ex festività e ROL in ore, come in busta paga.
+const DEFAULTS={anno:new Date().getFullYear(),ap:0,fa:26,co:1.2,exAP:0,exAnnui:32,rolAPH:0,rolAnnuiH:36,pf:15,mo:9};
+
+let cfg={...DEFAULTS};
+let giorni={};
+let eventi=[];   // movimenti da cedolino dell'anno: {mese, conto, valore, nota}
+let viewMese=new Date().getMonth();
+let viewMeseVerifica=new Date().getMonth();
+let sheetTarget=null;
+
+const $=id=>document.getElementById(id);
+const r2=n=>Math.round((+n||0)*100)/100;
+const pad=n=>String(n).padStart(2,'0');
+const daysInM=(y,m)=>new Date(y,m+1,0).getDate();
+const isLeap=y=>new Date(y,1,29).getDate()===29;
+const key=(m,d)=>`${cfg.anno}-${pad(m+1)}-${pad(d)}`;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CFG_KEY='ferieTracker.cfg';
+const yearKey=()=>`ferieTracker.${cfg.anno}`;
+
+// Stato giornaliero: 'RL'/'FS' = giornata intera (8 h), 'RL:N'/'FS:N' = N ore.
+// FS = ex festività (saldo separato in ore), RL = ROL (saldo separato in ore).
+function parseStato(v){
+  if(!v)return{base:'',ore:null,oreTot:0};
+  const m=/^(RL|FS):(\d)$/.exec(v);
+  if(m)return{base:m[1],ore:+m[2],oreTot:+m[2]};
+  if(v==='RL'||v==='FS')return{base:v,ore:null,oreTot:8};
+  return{base:v,ore:null,oreTot:0};
+}
+
+// Alias globale — la logica vive in FerieEngine.meseCedolino
+function meseCedolino(){ return FerieEngine.meseCedolino(); }
+
+function caricaAnno(){
+  const y=JSON.parse(localStorage.getItem(yearKey())||'{}');
+  giorni=y.giorni||{};
+  eventi=Array.isArray(y.eventi)?y.eventi:[];
+}
+
+function load(){
+  try{
+    const c=JSON.parse(localStorage.getItem(CFG_KEY)||'{}');
+    cfg={...DEFAULTS,...c};
+    // Migrazione: fino a luglio 2026 il ROL era in giorni (rolAnnui/rolAP); ora in ore come nel cedolino.
+    if(c.rolAnnuiH==null&&c.rolAnnui!=null)cfg.rolAnnuiH=r2(c.rolAnnui*8);
+    if(c.rolAPH==null&&c.rolAP!=null)cfg.rolAPH=r2(c.rolAP*8);
+    cfg.anno=parseInt(cfg.anno)||DEFAULTS.anno;
+    caricaAnno();
+  }catch(e){}
+  caricaVerifiche();
+  const stessoAnno=new Date().getFullYear()===cfg.anno;
+  viewMese=Math.min(11,stessoAnno?new Date().getMonth():0);
+  viewMeseVerifica=Math.max(0,FerieEngine.meseCedolino());
+  syncCfgUI();
+}
+
+function save(){
+  const {anno,ap,fa,co,exAP,exAnnui,rolAPH,rolAnnuiH,pf,mo}=cfg;
+  localStorage.setItem(CFG_KEY,JSON.stringify({anno,ap,fa,co,exAP,exAnnui,rolAPH,rolAnnuiH,pf,mo}));
+  localStorage.setItem(yearKey(),JSON.stringify({giorni,eventi}));
+}
+
+function syncCfgUI(){
+  $('cfg-anno').value=cfg.anno;
+  $('cfg-ap').value=cfg.ap;
+  $('cfg-fa').value=cfg.fa;
+  $('cfg-co').value=cfg.co;
+  $('cfg-exap').value=cfg.exAP;
+  $('cfg-exannui').value=cfg.exAnnui;
+  $('cfg-rolap').value=cfg.rolAPH;
+  $('cfg-rolannui').value=cfg.rolAnnuiH;
+  $('cfg-pf').value=cfg.pf;
+  $('cfg-mo').innerHTML=MESI.map((m,i)=>`<option value="${i}"${i===+cfg.mo?' selected':''}>${m}</option>`).join('');
+  renderEventi();
+}
+
+const numIn=(id,def)=>{const v=parseFloat($(id).value);return Number.isFinite(v)?v:def;};
+
+function salvaConfig(){
+  const oldAnno=cfg.anno;
+  cfg.anno=parseInt($('cfg-anno').value)||DEFAULTS.anno;
+  cfg.ap=numIn('cfg-ap',0);
+  cfg.fa=numIn('cfg-fa',DEFAULTS.fa);
+  cfg.co=numIn('cfg-co',DEFAULTS.co);
+  cfg.exAP=numIn('cfg-exap',0);
+  cfg.exAnnui=numIn('cfg-exannui',DEFAULTS.exAnnui);
+  cfg.rolAPH=numIn('cfg-rolap',0);
+  cfg.rolAnnuiH=numIn('cfg-rolannui',DEFAULTS.rolAnnuiH);
+  cfg.pf=parseInt($('cfg-pf').value)||DEFAULTS.pf;
+  cfg.mo=parseInt($('cfg-mo').value);
+  if(cfg.anno!==oldAnno){
+    caricaAnno();
+    viewMese=Math.min(11,new Date().getFullYear()===cfg.anno?new Date().getMonth():0);
+    viewMeseVerifica=Math.max(0,FerieEngine.meseCedolino());
+  }
+  save();renderAll();
+}
+
+function flashBtn(id,txt,ms=1400){
+  const b=$(id);const o=b.textContent;
+  b.textContent=txt;b.disabled=true;
+  setTimeout(()=>{b.textContent=o;b.disabled=false;},ms);
+}
+
+function showAlert(id,type,msg){
+  const icons={ok:'✓',warn:'⚠',bad:'✕',info:'ℹ'};
+  $(id).innerHTML=`<div class="alert ${type}"><span class="a-ico">${icons[type]||'i'}</span><div class="a-msg">${msg}</div></div>`;
+}
+
+// ── FERIE ENGINE ─────────────────────────────────────────────────
+// Regole verificate sui cedolini 2024-2026:
+//  1. Maturazione fissa ogni mese, anche nei mesi pieni di ferie, arrotondata
+//     al mese (ferie 2,17 gg · ex festività 2,67 h · ROL 3,00 h).
+//  2. Ferie: ogni giornata F (8 h) scala cfg.co giorni; i riposi non si scalano.
+//  3. Ex festività (FS) e ROL (RL) hanno saldi propri in ore, A.P. e A.C.
+//  4. Ogni utilizzo scala prima l'A.P., poi l'A.C.
+//  5. Il cedolino del mese M matura fino a M ma scala le assenze fino a M-1.
+//  6. Pagamenti/rettifiche senza giorno di calendario = movimenti (eventi).
+const FerieEngine={
+  ENGINE_VERSION: 2,   // v2: regole cedolino 2024-2026 (vedi sopra)
+
+  // Ultimo cedolino emesso = mese precedente a oggi.
+  meseCedolino(){
+    const oggi=new Date();
+    const y=oggi.getFullYear(),m=oggi.getMonth();
+    if(y<cfg.anno)return -1;           // tracker futuro → niente cedolino
+    if(y>cfg.anno)return 11;           // tracker passato → intero anno chiuso
+    return m-1;                        // stesso anno: mese precedente (-1 a gennaio)
+  },
+
+  countMese(m){
+    const days=daysInM(cfg.anno,m);
+    let P=0,F=0,R=0,FSgg=0,FSore=0,RLgg=0,RLore=0;
+    for(let d=1;d<=days;d++){
+      const st=parseStato(giorni[key(m,d)]);
+      if(st.base==='P')P++;
+      else if(st.base==='F')F++;
+      else if(st.base==='R')R++;
+      else if(st.base==='FS'){FSgg++;FSore+=st.oreTot;}
+      else if(st.base==='RL'){RLgg++;RLore+=st.oreTot;}
+    }
+    const matura=r2(cfg.fa/12);
+    const maturaEX=r2((+cfg.exAnnui||0)/12);
+    const maturaROL=r2((+cfg.rolAnnuiH||0)/12);
+    const scalateF=r2(F*cfg.co);
+    return{P,F,R,FSgg,FSore,RLgg,RLore,matura,maturaEX,maturaROL,scalateF,scalate:scalateF};
+  },
+
+  scalaFerie(scalate,apResiduo){
+    const sAP=Math.min(scalate,Math.max(0,apResiduo)),sAC=scalate-sAP;
+    return{ap:r2(apResiduo-sAP),sAC};
+  },
+
+  // modo 'prev': saldo a fine mese (assenze del mese incluse) — previsionale
+  // modo 'ced' : saldo come nel cedolino del mese (assenze fino al mese prima)
+  saldi(upTo,modo='prev'){
+    const f={ap:+cfg.ap||0,ac:0},ex={ap:+cfg.exAP||0,ac:0},rol={ap:+cfg.rolAPH||0,ac:0};
+    const scala=(p,q)=>{if(!q)return;const r=this.scalaFerie(q,p.ap);p.ap=r.ap;p.ac=r2(p.ac-r.sAC);};
+    const conti={ferieAP:[f,'ap'],ferieAC:[f,'ac'],exAP:[ex,'ap'],exAC:[ex,'ac'],rolAP:[rol,'ap'],rolAC:[rol,'ac']};
+    for(let m=0;m<=upTo;m++){
+      const c=countMese(m);
+      f.ac=r2(f.ac+c.matura);ex.ac=r2(ex.ac+c.maturaEX);rol.ac=r2(rol.ac+c.maturaROL);
+      const a=modo==='ced'?m-1:m;
+      if(a>=0){
+        const ca=a===m?c:countMese(a);
+        scala(f,ca.scalateF);scala(ex,ca.FSore);scala(rol,ca.RLore);
+      }
+      for(const ev of eventi){
+        if(+ev.mese!==m||!conti[ev.conto])continue;
+        const[p,lato]=conti[ev.conto];
+        p[lato]=r2(p[lato]+(+ev.valore||0));
+      }
+    }
+    const out=p=>({ap:r2(p.ap),ac:r2(p.ac),tot:r2(p.ap+p.ac)});
+    return{ferie:out(f),ex:out(ex),rol:out(rol)};
+  },
+
+  calcSaldi(upTo){ return this.saldi(upTo).ferie; },
+  calcSaldiROL(upTo){ return {saldo:this.saldi(upTo).rol.tot}; },
+
+  ultimoMese(){
+    for(let m=11;m>=0;m--){
+      for(let d=daysInM(cfg.anno,m);d>=1;d--){if(giorni[key(m,d)])return m;}
+    }
+    return new Date().getFullYear()===cfg.anno?new Date().getMonth():0;
+  },
+
+  // Con la maturazione fissa i mesi futuri senza dati maturano e non scalano:
+  // la proiezione coincide con il saldo previsionale.
+  proiezione(upTo){ return this.saldi(upTo).ferie.tot; },
+  proiezioneROL(targetMese){ return this.saldi(targetMese).rol.tot; },
+
+  // Punto di lettura per la Verifica Cedolino: saldi come nel cedolino del mese.
+  ottieniValoreLive(periodo){
+    if(periodo.anno!==cfg.anno){
+      throw new Error('ottieniValoreLive: la Verifica Cedolino lavora solo su cfg.anno ('+cfg.anno+'), richiesto anno '+periodo.anno);
+    }
+    const s=this.saldi(periodo.mese,'ced');
+    return{
+      terna:{ap:s.ferie.ap, ac:s.ferie.ac, rol:s.rol.tot},
+      engineVersion:this.ENGINE_VERSION,
+      cfg:{...cfg}
+    };
+  }
+};
+
+// Alias globali
+function countMese(m){ return FerieEngine.countMese(m); }
+function calcSaldi(upTo){ return FerieEngine.calcSaldi(upTo); }
+function calcSaldiROL(upTo){ return FerieEngine.calcSaldiROL(upTo); }
+function proiezioneROL(targetMese){ return FerieEngine.proiezioneROL(targetMese); }
+function ultimoMese(){ return FerieEngine.ultimoMese(); }
+function proiezione(upTo){ return FerieEngine.proiezione(upTo); }
+
+// ── Ponte verso VerificaCedolino — nessuna nuova astrazione, solo i
+// due deps richiesti dal dominio già scritto (Strato 1/2). ──
+const verificaCedolinoDeps={
+  otteniValoreLive: periodo => FerieEngine.ottieniValoreLive(periodo),
+  adesso: () => new Date().toISOString()
+};
+
+// Store verifiche — localStorage con cache in RAM. Al caricamento riapplica
+// Object.freeze per restituire la stessa forma prodotta dal dominio.
+const VERIFICHE_KEY='ferieTracker.verifiche';
+const verificaStore={};
+
+function ricostruisciVerificaMensile(obj){
+  return Object.freeze({
+    ...obj,
+    periodo:Object.freeze({...obj.periodo}),
+    bozza:Object.freeze({...obj.bozza}),
+    ultimaCompilazioneCompletata:obj.ultimaCompilazioneCompletata?Object.freeze({
+      ...obj.ultimaCompilazioneCompletata,
+      cedolinoDichiarato:Object.freeze({...obj.ultimaCompilazioneCompletata.cedolinoDichiarato}),
+      appSnapshot:Object.freeze({...obj.ultimaCompilazioneCompletata.appSnapshot}),
+    }):null,
+  });
+}
+
+function caricaVerifiche(){
+  try{
+    const grezzo=JSON.parse(localStorage.getItem(VERIFICHE_KEY)||'{}');
+    for(const k in grezzo)verificaStore[k]=ricostruisciVerificaMensile(grezzo[k]);
+  }catch(e){}
+}
+
+function persistiVerifiche(){
+  try{localStorage.setItem(VERIFICHE_KEY,JSON.stringify(verificaStore));}catch(e){}
+}
+
+function otteniVerifica(periodo){
+  const k=VerificaCedolino.chiavePeriodo(periodo);
+  if(!verificaStore[k])verificaStore[k]=VerificaCedolino.creaVerificaMensileVuota(periodo);
+  return verificaStore[k];
+}
+function salvaVerifica(periodo,state){
+  verificaStore[VerificaCedolino.chiavePeriodo(periodo)]=state;
+  persistiVerifiche();
+}
+
+const fmtGg=n=>`${n.toFixed(2)} gg`;
+const fmtH=n=>`${n.toFixed(2)} h`;
+const fmtOre=(gg,ore)=>`${gg} gg${ore?` · ${ore} h`:''}`;
+
+function renderOggi(){
+  const oggi=new Date();const refBase=oggi.getFullYear()===cfg.anno?oggi.getMonth():0;const ref=Math.max(refBase,ultimoMese());
+  const leap=isLeap(cfg.anno)?' · bisestile':'';
+  $('oggi-title').innerHTML=`${cfg.anno} <span>${leap}</span>`;
+  const S=FerieEngine.saldi(ref);
+  const s=S.ferie;
+  $('sal-tot').textContent=s.tot.toFixed(2);
+  $('sal-sub').textContent=`Saldo a fine ${MESI[ref]} ${cfg.anno}`;
+  $('sal-ap').textContent=s.ap.toFixed(2);
+  $('sal-ac').textContent=s.ac.toFixed(2);
+  const pct=Math.min(100,Math.max(0,s.tot/30*100));
+  const f=$('prog');f.style.width=pct+'%';
+  f.className='bar-fill'+(s.tot<5?' d':s.tot<10?' w':'');
+  const soglia=SOGLIE[Math.min(ref,11)];
+  let tipo,msg;
+  if(s.tot<soglia-2){tipo='bad';msg='Saldo basso — evita di programmare ferie ora';}
+  else if(s.tot>soglia+5){tipo='warn';msg='Saldo alto — programma alcune ferie prossimamente';}
+  else{tipo='ok';msg='Saldo nella norma — nessuna azione urgente';}
+  showAlert('alert-stato',tipo,msg);
+  const proj=proiezione(+cfg.mo);
+  const dopo=r2(proj-(cfg.pf*cfg.co));
+  const dopoTxt=dopo<0?`⚠️ −${Math.abs(dopo).toFixed(2)} gg`:`${dopo.toFixed(2)} gg`;
+  showAlert('alert-piano',dopo<5?'bad':dopo<8?'warn':'ok',
+    `Piano a ${MESI[cfg.mo]}: saldo stimato <strong>${dopoTxt}</strong> dopo ${cfg.pf} giorni pianificati`);
+
+  // ── ROL (ore) ──
+  $('rol-tot').textContent=S.rol.tot.toFixed(2);
+  $('rol-sub').textContent=`Ore a fine ${MESI[ref]} ${cfg.anno} · ${(S.rol.tot/8).toFixed(2)} gg`;
+  $('rol-ap').textContent=S.rol.ap.toFixed(2);
+  $('rol-ac').textContent=S.rol.ac.toFixed(2);
+  if(S.rol.tot<4){
+    showAlert('alert-rol','warn',`Saldo ROL previsionale basso: <strong>${fmtH(S.rol.tot)}</strong> — evita di usarne altri`);
+  }else{
+    showAlert('alert-rol','info',`Piano ROL a ${MESI[cfg.mo]}: saldo stimato <strong>${fmtH(proiezioneROL(+cfg.mo))}</strong>`);
+  }
+
+  // ── Ex festività (ore) ──
+  $('ex-tot').textContent=S.ex.tot.toFixed(2);
+  $('ex-sub').textContent=`Ore a fine ${MESI[ref]} ${cfg.anno} · ${(S.ex.tot/8).toFixed(2)} gg`;
+  $('ex-ap').textContent=S.ex.ap.toFixed(2);
+  $('ex-ac').textContent=S.ex.ac.toFixed(2);
+
+  renderCedolinoCard(meseCedolino());
+
+  const det=countMese(ref);
+  $('oggi-dett').innerHTML=`
+    <div class="card-lbl">Dettaglio ${MESI[ref]}</div>
+    <div class="stats-row"><span class="stats-l">Presenze P</span><span class="stats-r">${det.P}</span></div>
+    <div class="stats-row"><span class="stats-l">Ferie F ×${cfg.co}</span><span class="stats-r">${det.F} → ${fmtGg(det.scalateF)}</span></div>
+    <div class="stats-row"><span class="stats-l">Ex festività FS</span><span class="stats-r">${fmtOre(det.FSgg,det.FSore)}</span></div>
+    <div class="stats-row"><span class="stats-l">Riposi R</span><span class="stats-r">${det.R}</span></div>
+    <div class="stats-row"><span class="stats-l">ROL RL</span><span class="stats-r">${fmtOre(det.RLgg,det.RLore)}</span></div>
+    <div class="stats-row"><span class="stats-l">Maturate nel mese</span><span class="stats-r">${det.matura.toFixed(2)} gg · ${det.maturaEX.toFixed(2)} h · ${det.maturaROL.toFixed(2)} h</span></div>`;
+}
+
+// Saldi come nel cedolino del mese mced (stessa disposizione della busta paga).
+function renderCedolinoCard(mced){
+  let html='<div class="card-lbl">Cedolino atteso</div>';
+  if(mced<0){
+    html+=`<p class="note" style="margin:-4px 0 0">Nessun cedolino ${cfg.anno} ancora emesso. Partenza A.P.: ferie ${(+cfg.ap||0).toFixed(2)} gg · ex fest. ${(+cfg.exAP||0).toFixed(2)} h · ROL ${(+cfg.rolAPH||0).toFixed(2)} h.</p>`;
+  }else{
+    const c=FerieEngine.saldi(mced,'ced');
+    const prec=mced>0?MESI[mced-1]:`Dicembre ${cfg.anno-1}`;
+    const riga=(l,p)=>`<div class="l">${l}</div><div class="v">${p.ac.toFixed(2)}</div><div class="v">${p.ap.toFixed(2)}</div>`;
+    html+=`<p class="note" style="margin:-4px 0 10px">Cedolino di <strong>${MESI[mced]} ${cfg.anno}</strong>: maturato fino a ${MESI[mced]}, assenze fino a ${prec}.</p>
+      <div class="ced-grid">
+        <div></div><div class="h">anno corr.</div><div class="h">anno prec.</div>
+        ${riga('Saldo ferie (gg)',c.ferie)}
+        ${riga('Saldo ex.fs. (h)',c.ex)}
+        ${riga('Saldo ROL (h)',c.rol)}
+      </div>
+      <p class="note">Confrontalo con la busta paga nella scheda Verifica.</p>`;
+  }
+  $('ced-card').innerHTML=html;
+}
+
+// ── CLASSI CELLA CALENDARIO ────────────────────────────────────────
+function classiGiorno(m,d,st){
+  const classes=['day'];
+  if((st.base==='RL'||st.base==='FS')&&st.ore!==null)classes.push(st.base==='RL'?'RLH':'FSH');
+  else if(st.base)classes.push(st.base);
+  const dow=new Date(cfg.anno,m,d).getDay();
+  if(dow===0||dow===6)classes.push('weekend');
+  const oggi=new Date();
+  if(oggi.getFullYear()===cfg.anno&&oggi.getMonth()===m&&oggi.getDate()===d)classes.push('today');
+  return classes.join(' ');
+}
+
+function renderMese(){
+  $('mese-title').textContent=`${MESI[viewMese]} ${cfg.anno}`;
+  const days=daysInM(cfg.anno,viewMese);
+  let fd=new Date(cfg.anno,viewMese,1).getDay();
+  fd=fd===0?6:fd-1;
+  let html='';
+  for(let i=0;i<fd;i++)html+='<div class="day empty"></div>';
+  for(let d=1;d<=days;d++){
+    const v=giorni[key(viewMese,d)]||'';
+    const st=parseStato(v);
+    let lbl='';
+    if(st.ore!==null)lbl=`${st.base} ${st.ore}h`;
+    else if(st.base)lbl=st.base;
+    html+=`<div class="${classiGiorno(viewMese,d,st)}" data-d="${d}"><span class="day-n">${d}</span>${lbl?`<span class="day-s">${lbl}</span>`:''}</div>`;
+  }
+  $('cal-grid').innerHTML=html;
+  document.querySelectorAll('#cal-grid .day[data-d]').forEach(el=>{
+    el.addEventListener('click',()=>openSheet(viewMese,+el.dataset.d));
+  });
+  const c=countMese(viewMese);
+  const S=FerieEngine.saldi(viewMese);
+  const s=S.ferie;
+  const evMese=eventi.filter(e=>+e.mese===viewMese);
+  $('mese-stats').innerHTML=`
+    <div class="card-lbl">Riepilogo ${MESI[viewMese]}</div>
+    <div class="stats-row"><span class="stats-l">Presenze P</span><span class="stats-r">${c.P}</span></div>
+    <div class="stats-row"><span class="stats-l">Ferie F</span><span class="stats-r">${c.F} → ${fmtGg(c.scalateF)}</span></div>
+    <div class="stats-row"><span class="stats-l">Ex festività FS</span><span class="stats-r">${fmtOre(c.FSgg,c.FSore)}</span></div>
+    <div class="stats-row"><span class="stats-l">Riposi R</span><span class="stats-r">${c.R}</span></div>
+    <div class="stats-row"><span class="stats-l">ROL RL</span><span class="stats-r">${fmtOre(c.RLgg,c.RLore)}</span></div>
+    ${evMese.length?`<div class="stats-row"><span class="stats-l">Movimenti cedolino</span><span class="stats-r">${evMese.length}</span></div>`:''}
+    <div class="stats-row"><span class="stats-l">Ferie maturate</span><span class="stats-r">${c.matura.toFixed(2)}</span></div>
+    <div class="stats-row"><span class="stats-l">Saldo A.P.</span><span class="stats-r">${s.ap.toFixed(2)}</span></div>
+    <div class="stats-row"><span class="stats-l">Saldo A.C.</span><span class="stats-r">${s.ac.toFixed(2)}</span></div>
+    <div class="stats-row" style="background:var(--s2);border-radius:10px;padding:12px 14px;margin-top:4px">
+      <span class="stats-l" style="font-weight:800;color:var(--tx)">Totale ferie fine mese</span>
+      <span class="stats-r" style="color:var(--ok);font-size:16px">${s.tot.toFixed(2)}</span>
+    </div>
+    <div class="stats-row" style="background:var(--s2);border-radius:10px;padding:12px 14px;margin-top:4px">
+      <span class="stats-l" style="font-weight:800;color:var(--tx)">Ex festività fine mese</span>
+      <span class="stats-r" style="color:var(--fs);font-size:16px">${fmtH(S.ex.tot)}</span>
+    </div>
+    <div class="stats-row" style="background:var(--s2);border-radius:10px;padding:12px 14px;margin-top:4px">
+      <span class="stats-l" style="font-weight:800;color:var(--tx)">Saldo ROL previsionale fine mese</span>
+      <span class="stats-r" style="color:var(--rl);font-size:16px">${fmtH(S.rol.tot)}</span>
+    </div>`;
+}
+
+function renderEventi(){
+  if(!$('ev-mese').options.length){
+    $('ev-mese').innerHTML=MESI.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+    $('ev-conto').innerHTML=CONTI.map(c=>`<option value="${c.k}">${c.lbl}</option>`).join('');
+  }
+  const lbl=k=>(CONTI.find(c=>c.k===k)||{lbl:k}).lbl;
+  const ord=eventi.map((e,i)=>({e,i})).sort((a,b)=>a.e.mese-b.e.mese);
+  $('ev-lista').innerHTML=ord.length?ord.map(({e,i})=>`<div class="stats-row"><span class="stats-l">${MESI[e.mese]} · ${lbl(e.conto)}${e.nota?` · ${esc(e.nota)}`:''}</span><span class="stats-r">${(+e.valore>0?'+':'')+(+e.valore).toFixed(2)}<button class="ev-del" data-i="${i}" aria-label="Elimina">✕</button></span></div>`).join(''):'<p class="note">Nessun movimento per il '+cfg.anno+'.</p>';
+  document.querySelectorAll('#ev-lista .ev-del').forEach(b=>{
+    b.addEventListener('click',()=>{eventi.splice(+b.dataset.i,1);save();renderAll();});
+  });
+}
+
+function aggiungiEvento(){
+  const v=parseFloat(String($('ev-valore').value).replace(',','.'));
+  if(!Number.isFinite(v)||v===0){flashBtn('btn-add-ev','Inserisci un valore');return;}
+  eventi.push({mese:+$('ev-mese').value,conto:$('ev-conto').value,valore:r2(v),nota:$('ev-nota').value.trim()});
+  $('ev-valore').value='';$('ev-nota').value='';
+  save();renderAll();flashBtn('btn-add-ev','✓ Aggiunto');
+}
+
+const CAMPI_VERIFICA=[{k:'ap',lbl:'Ferie A.P. (gg)'},{k:'ac',lbl:'Ferie A.C. (gg)'},{k:'rol',lbl:'ROL ore (A.P. + A.C.)'}];
+let verificaEditMode=false; // solo UI, non stato di dominio — resettato ad ogni cambio mese
+
+function renderVerifica(){
+  $('verifica-title').textContent=`${MESI[viewMeseVerifica]} ${cfg.anno}`;
+  const periodo=VerificaCedolino.creaPeriodoMensile(cfg.anno,viewMeseVerifica);
+  const state=otteniVerifica(periodo);
+  const letto=VerificaCedolino.consultaStatoVerifica(state,verificaCedolinoDeps);
+  const live=verificaCedolinoDeps.otteniValoreLive(periodo).terna;
+  const completata=letto.esito!==null;
+
+  if(letto.esito===VerificaCedolino.Esito.COINCIDE && letto.fresh===false){
+    $('verifica-pill').innerHTML=`<div class="pill warn"><div class="dot"></div><div class="txt">Ricalcola: dati modificati dopo la verifica</div></div>`;
+  }else if(letto.esito===VerificaCedolino.Esito.COINCIDE){
+    $('verifica-pill').innerHTML=`<div class="pill ok"><div class="dot"></div><div class="txt">Verificato</div></div>`;
+  }else if(letto.esito===VerificaCedolino.Esito.CON_DIFFERENZE){
+    $('verifica-pill').innerHTML=`<div class="pill warn"><div class="dot"></div><div class="txt">Verificato con differenze</div></div>`;
+  }else{
+    const n=CAMPI_VERIFICA.filter(c=>letto.bozza[c.k]!==null).length;
+    $('verifica-pill').innerHTML=`<div class="pill neutro"><div class="dot"></div><div class="txt">${n} di 3 inseriti</div></div>`;
+  }
+
+  let html='';
+
+  if(completata&&!verificaEditMode){
+    // ── Vista di confronto (stato "già verificato") ──
+    for(const{k,lbl}of CAMPI_VERIFICA){
+      const appVal=letto.appSnapshot[k],cedVal=letto.cedolinoDichiarato[k];
+      const diff=!VerificaCedolino.valoriCoincidono(appVal,cedVal);
+      const diffTxt=diff?((cedVal-appVal>=0?'+':'')+(cedVal-appVal).toFixed(2)):'';
+      html+=`<div class="riga">
+        <div class="riga-top"><div class="riga-k">${lbl}</div>
+          <svg class="riga-icon ${diff?'warn':'ok'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">${diff?'<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4M12 17h.01"/>':'<path d="M5 13l4 4L19 7"/>'}</svg></div>
+        <div class="cmp"><div class="cmp-l"><span class="lb">App</span><span class="val">${appVal.toFixed(2)}</span></div><div class="cmp-l${diff?' off':''}"><span class="lb">Cedolino</span><span class="val">${cedVal.toFixed(2)}</span></div></div>
+        ${diff?`<div class="riga-espansa"><div class="diff-line"><div class="diff-txt">${diffTxt}</div></div></div>`:''}
+      </div>`;
+    }
+    html+=`<button class="btn muted mt10" id="btn-modifica-verifica">Modifica valori</button>`;
+
+    if(letto.esito===VerificaCedolino.Esito.CON_DIFFERENZE){
+      const CAUSE=[
+        {v:VerificaCedolino.Causa.PERMESSO_ORARIO,lbl:'Permesso orario'},
+        {v:VerificaCedolino.Causa.ARROTONDAMENTO,lbl:'Arrotondamento'},
+        {v:VerificaCedolino.Causa.MATURAZIONE_DIVERSA,lbl:'Maturazione diversa'}
+      ];
+      const notaAbilitata=letto.causa!==VerificaCedolino.Causa.NESSUNA;
+      html+=`<div class="riga-espansa mt10">
+        <div class="card-lbl" style="margin-bottom:0">Spiega lo scostamento</div>
+        <div class="chips">
+          ${CAUSE.map(c=>`<div class="chip${letto.causa===c.v?' on':''}" data-causa="${c.v}"><div class="radio"></div>${c.lbl}</div>`).join('')}
+        </div>
+        <textarea class="nota-ta" rows="2" id="verifica-nota" placeholder="${notaAbilitata?'Nota facoltativa…':'Seleziona prima una causa'}" ${notaAbilitata?'':'disabled'}>${letto.nota||''}</textarea>
+      </div>`;
+    }
+  }else if(completata&&verificaEditMode){
+    // ── Vista di modifica (rettifica) — precompilata con l'ultimo dichiarato ──
+    for(const{k,lbl}of CAMPI_VERIFICA){
+      html+=`<div class="riga">
+        <div class="riga-top"><div class="riga-k">${lbl}</div></div>
+        <div class="cmp"><div class="cmp-l"><span class="lb">App</span><span class="val">${live[k].toFixed(2)}</span></div></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input class="cfg-inp" style="flex:1;text-align:left" type="number" step="0.01" id="edit-${k}" value="${letto.cedolinoDichiarato[k]}">
+        </div>
+      </div>`;
+    }
+    html+=`<div class="row2 mt10">
+      <button class="btn muted" id="btn-annulla-verifica">Annulla</button>
+      <button class="btn pri" id="btn-conferma-verifica">Conferma modifica</button>
+    </div>`;
+  }else{
+    // ── Primo inserimento (nessuna compilazione completata) ──
+    for(const{k,lbl}of CAMPI_VERIFICA){
+      const inserito=letto.bozza[k];
+      html+=`<div class="riga">
+        <div class="riga-top"><div class="riga-k">${lbl}</div></div>
+        <div class="cmp"><div class="cmp-l"><span class="lb">App</span><span class="val">${live[k].toFixed(2)}</span></div></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input class="cfg-inp" style="flex:1;text-align:left" type="number" step="0.01" id="input-${k}" placeholder="Valore da cedolino" value="${inserito!==null?inserito:''}">
+          <button class="btn pri" style="width:auto;padding:9px 14px" data-campo="${k}">OK</button>
+        </div>
+      </div>`;
+    }
+  }
+  $('verifica-righe').innerHTML=html;
+
+  if(completata&&!verificaEditMode){
+    $('btn-modifica-verifica').addEventListener('click',()=>{
+      verificaEditMode=true;
+      renderVerifica();
+    });
+    document.querySelectorAll('#verifica-righe .chip[data-causa]').forEach(chip=>{
+      chip.addEventListener('click',()=>{
+        const r=VerificaCedolino.assegnaCausa(state,chip.dataset.causa);
+        salvaVerifica(periodo,r.state);
+        renderVerifica();
+      });
+    });
+    const notaEl=document.getElementById('verifica-nota');
+    if(notaEl&&!notaEl.disabled){
+      notaEl.addEventListener('blur',()=>{
+        const r=VerificaCedolino.aggiornaNota(state,notaEl.value);
+        salvaVerifica(periodo,r.state);
+        renderVerifica();
+      });
+    }
+  }else if(completata&&verificaEditMode){
+    $('btn-annulla-verifica').addEventListener('click',()=>{
+      verificaEditMode=false;
+      renderVerifica();
+    });
+    $('btn-conferma-verifica').addEventListener('click',()=>{
+      const valori={};
+      for(const{k}of CAMPI_VERIFICA){
+        const v=parseFloat($('edit-'+k).value);
+        if(Number.isNaN(v))return;
+        valori[k]=v;
+      }
+      const r=VerificaCedolino.completaCompilazione(state,valori,verificaCedolinoDeps);
+      salvaVerifica(periodo,r.state);
+      verificaEditMode=false;
+      renderVerifica();
+    });
+  }else{
+    document.querySelectorAll('#verifica-righe button[data-campo]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const campo=btn.dataset.campo;
+        const valore=parseFloat($('input-'+campo).value);
+        if(Number.isNaN(valore))return;
+        const r=VerificaCedolino.completaCompilazione(state,{[campo]:valore},verificaCedolinoDeps);
+        salvaVerifica(periodo,r.state);
+        renderVerifica();
+      });
+    });
+  }
+}
+
+function renderAll(){syncCfgUI();renderOggi();renderMese();renderVerifica();}
+
+let oreTarget='RL'; // tipo per cui il pannello ore è aperto: 'RL' o 'FS'
+
+function apriPannelloOre(tipo,selezionate){
+  oreTarget=tipo;
+  $('ore-lbl').textContent=tipo==='RL'?'ROL a ore — quante ore?':'Ex festività a ore — quante ore?';
+  $('rol-hours').classList.add('open');
+  document.querySelectorAll('.h-btn').forEach(b=>b.classList.toggle('selected',selezionate!=null&&+b.dataset.h===selezionate));
+}
+
+function openSheet(m,d){
+  sheetTarget={m,d};
+  const dt=new Date(cfg.anno,m,d);
+  $('sheet-title').textContent=`${GGN[dt.getDay()]} ${d} ${MESI[m]}`;
+  $('sheet-sub').textContent=`${cfg.anno}`;
+  const v=giorni[key(m,d)]||'';
+  const st=parseStato(v);
+  document.querySelectorAll('.stato-btn').forEach(b=>b.classList.toggle('selected',b.dataset.s===st.base));
+  // Se è un permesso a ore, mostro il pannello ore con la selezione corrente
+  if(st.ore!==null)apriPannelloOre(st.base,st.ore);
+  else{
+    $('rol-hours').classList.remove('open');
+    document.querySelectorAll('.h-btn').forEach(b=>b.classList.remove('selected'));
+  }
+  $('overlay').classList.add('open');
+  $('sheet').classList.add('open');
+}
+
+function closeSheet(){
+  $('overlay').classList.remove('open');
+  $('sheet').classList.remove('open');
+  $('rol-hours').classList.remove('open');
+  sheetTarget=null;
+}
+
+function setStato(s){
+  if(!sheetTarget)return;
+  giorni[key(sheetTarget.m,sheetTarget.d)]=s;
+  save();renderAll();closeSheet();
+  if(navigator.vibrate)navigator.vibrate(8);
+}
+
+function setStatoOre(ore){
+  if(!sheetTarget)return;
+  giorni[key(sheetTarget.m,sheetTarget.d)]=ore>=8?oreTarget:`${oreTarget}:${ore}`;
+  save();renderAll();closeSheet();
+  if(navigator.vibrate)navigator.vibrate(12);
+}
+
+function clearStato(){
+  if(!sheetTarget)return;
+  delete giorni[key(sheetTarget.m,sheetTarget.d)];
+  save();renderAll();closeSheet();
+}
+
+// ── CSV ──────────────────────────────────────────────────────────
+
+function buildCSV(){
+  const ESC=v=>{const s=String(v??'');return/[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  const row=(...cols)=>cols.map(ESC).join(';');
+  const lines=[];
+  lines.push(row('FERIE TRACKER'));
+  lines.push(row('Versione','5'));
+  lines.push(row('Anno',cfg.anno));
+  lines.push(row('AP',cfg.ap));
+  lines.push(row('FA',cfg.fa));
+  lines.push(row('CO',cfg.co));
+  lines.push(row('EX_AP',cfg.exAP));
+  lines.push(row('EX_ANNUI',cfg.exAnnui));
+  lines.push(row('ROL_AP_ORE',cfg.rolAPH));
+  lines.push(row('ROL_ANNUI_ORE',cfg.rolAnnuiH));
+  lines.push(row('PF',cfg.pf));
+  lines.push(row('MO',cfg.mo));
+  lines.push('');
+  lines.push(row('GIORNI'));
+  lines.push(row('Data','Giorno','Stato'));
+  for(let m=0;m<12;m++){
+    for(let d=1;d<=daysInM(cfg.anno,m);d++){
+      const v=giorni[key(m,d)];
+      if(v){
+        const dt=new Date(cfg.anno,m,d);
+        lines.push(row(`${pad(d)}/${pad(m+1)}/${cfg.anno}`,GGN[dt.getDay()],v));
+      }
+    }
+  }
+  lines.push('');
+  lines.push(row('EVENTI'));
+  lines.push(row('Mese','Conto','Valore','Nota'));
+  for(const e of [...eventi].sort((a,b)=>a.mese-b.mese))lines.push(row(+e.mese+1,e.conto,e.valore,e.nota||''));
+  lines.push('');
+  lines.push(row('RIEPILOGO'));
+  lines.push(row('Mese','P','F','FS_ore','R','RL_ore','ScalateF','Maturate','SaldoAP','SaldoAC','Totale','Ex_ore','ROL_ore',
+    'Ced_FerieAC','Ced_FerieAP','Ced_ExAC','Ced_ExAP','Ced_RolAC','Ced_RolAP'));
+  for(let m=0;m<12;m++){
+    const c=countMese(m);const S=FerieEngine.saldi(m);const C=FerieEngine.saldi(m,'ced');
+    const f2=n=>n.toFixed(2);
+    lines.push(row(MESI[m],c.P,c.F,c.FSore,c.R,c.RLore,f2(c.scalateF),f2(c.matura),f2(S.ferie.ap),f2(S.ferie.ac),f2(S.ferie.tot),f2(S.ex.tot),f2(S.rol.tot),
+      f2(C.ferie.ac),f2(C.ferie.ap),f2(C.ex.ac),f2(C.ex.ap),f2(C.rol.ac),f2(C.rol.ap)));
+  }
+  return '﻿'+lines.join('\r\n');
+}
+
+async function esportaCSV(){
+  const csv=buildCSV();
+  const nome=`ferie-${cfg.anno}-${new Date().toISOString().slice(0,10)}.csv`;
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+
+  // 1️⃣ Web Share API con file — apre il pannello iOS nativo (AirDrop, File, iCloud…)
+  try{
+    const file=new File([blob],nome,{type:'text/csv;charset=utf-8;'});
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:`Ferie ${cfg.anno}`});
+      flashBtn('btn-export','✓ Condiviso!');
+      return;
+    }
+  }catch(e){
+    if(e.name==='AbortError')return; // utente ha annullato, non fare altro
+  }
+
+  // 2️⃣ Web Share API senza file (solo testo/url) — alcuni browser non supportano file
+  try{
+    if(navigator.share){
+      const url='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+      await navigator.share({title:`Ferie ${cfg.anno}`,url});
+      flashBtn('btn-export','✓ Condiviso!');
+      return;
+    }
+  }catch(e){if(e.name==='AbortError')return;}
+
+  // 3️⃣ Anchor download classico
+  try{
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download=nome;a.style.display='none';
+    document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},1500);
+    flashBtn('btn-export','✓ Scaricato!');
+    $('csv-fallback').style.display='none';
+    return;
+  }catch(e){}
+
+  // 4️⃣ Fallback finale: mostra testo da copiare
+  $('csv-text').value=csv;
+  $('csv-fallback').style.display='block';
+  showAlert('import-result','warn','Copia il testo sopra e salvalo come file .csv (es. su Note → Condividi → Salva su File)');
+  $('btn-export').textContent='⬇ Esporta CSV';
+}
+
+function importaCSV(ev){
+  const file=ev.target.files&&ev.target.files[0];
+  if(!file)return;
+  showAlert('import-result','info','Lettura in corso...');
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const testo=String(e.target.result||'').replace(/^﻿/,'');
+      // Detect separator
+      const sep=testo.indexOf(';')!==-1?';':',';
+      const parse=txt=>{
+        const rows=[];let row=[],cell='',q=false;
+        for(let i=0;i<txt.length;i++){
+          const c=txt[i],nx=txt[i+1];
+          if(c==='"'){if(q&&nx==='"'){cell+='"';i++;}else q=!q;}
+          else if(c===sep&&!q){row.push(cell.trim());cell='';}
+          else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&nx==='\n')i++;row.push(cell.trim());rows.push(row);row=[];cell='';}
+          else cell+=c;
+        }
+        if(cell||row.length){row.push(cell.trim());rows.push(row);}
+        return rows;
+      };
+      const num=v=>parseFloat(String(v??'').replace(',','.'));
+      const rows=parse(testo).filter(r=>r.some(c=>c));
+      if(!rows.length)throw new Error('CSV vuoto');
+      // Chiavi CSV → cfg. ROL_ANNUI/ROL_AP (file fino alla v4, in giorni) convertiti in ore.
+      const MAPPA={AP:'ap',FA:'fa',CO:'co',PF:'pf',MO:'mo',EX_AP:'exAP',EX_ANNUI:'exAnnui',ROL_AP_ORE:'rolAPH',ROL_ANNUI_ORE:'rolAnnuiH'};
+      let anno=null;const newCfg={};const legacy={};const newDays={};const newEv=[];let sez='';let ok=0,skip=0;let conEventi=false;
+      for(const r of rows){
+        const a=(r[0]||'').toUpperCase();
+        if(a==='ANNO'){anno=parseInt(r[1]);continue;}
+        if(MAPPA[a]){const v=num(r[1]);if(Number.isFinite(v))newCfg[MAPPA[a]]=v;continue;}
+        if(a==='ROL_ANNUI'){legacy.annui=num(r[1]);continue;}
+        if(a==='ROL_AP'){legacy.ap=num(r[1]);continue;}
+        if(a==='GIORNI'){sez='giorni';continue;}
+        if(a==='EVENTI'){sez='eventi';conEventi=true;continue;}
+        if(a==='RIEPILOGO'){sez='';continue;}
+        if(sez==='eventi'){
+          if(a==='MESE')continue;
+          const m=parseInt(r[0])-1,v=num(r[2]);
+          if(m>=0&&m<=11&&CONTI.some(c=>c.k===r[1])&&Number.isFinite(v))newEv.push({mese:m,conto:r[1],valore:r2(v),nota:r[3]||''});
+          else skip++;
+          continue;
+        }
+        if(sez!=='giorni'||a==='DATA'||!r[0])continue;
+        const parts=(r[0]||'').split('/');
+        let statoRaw=(r[2]||'').toUpperCase();
+        const aOre=/^(RL|FS):[1-8]$/.test(statoRaw);
+        if(parts.length!==3||(!STATI.includes(statoRaw)&&!aOre)){skip++;continue;}
+        if(/:8$/.test(statoRaw))statoRaw=statoRaw.slice(0,2);
+        const d=parseInt(parts[0]),m=parseInt(parts[1])-1,y=parseInt(parts[2]);
+        if(isNaN(d)||isNaN(m)||isNaN(y)||m<0||m>11||d<1||d>31){skip++;continue;}
+        newDays[`${y}-${pad(m+1)}-${pad(d)}`]=statoRaw;ok++;
+      }
+      if(!ok)throw new Error('Nessun giorno valido trovato nel file');
+      if(newCfg.rolAnnuiH==null&&Number.isFinite(legacy.annui))newCfg.rolAnnuiH=r2(legacy.annui*8);
+      if(newCfg.rolAPH==null&&Number.isFinite(legacy.ap))newCfg.rolAPH=r2(legacy.ap*8);
+      const finalAnno=anno||parseInt(Object.keys(newDays)[0]?.slice(0,4))||cfg.anno;
+      if(Object.keys(giorni).length&&!confirm(`Sostituire i dati correnti del ${finalAnno}?`)){
+        showAlert('import-result','warn','Importazione annullata.');
+        ev.target.value='';return;
+      }
+      cfg={...cfg,...newCfg,anno:finalAnno,mo:parseInt(newCfg.mo??cfg.mo)};
+      giorni={};
+      for(const[k,v]of Object.entries(newDays)){if(k.startsWith(finalAnno+'-'))giorni[k]=v;}
+      // Movimenti sostituiti solo se il file li contiene (es. CSV dal cartellone: solo giorni → movimenti conservati)
+      if(conEventi)eventi=newEv;
+      viewMese=Math.min(11,new Date().getFullYear()===cfg.anno?new Date().getMonth():0);
+      viewMeseVerifica=Math.max(0,FerieEngine.meseCedolino());
+      save();renderAll();
+      showAlert('import-result',skip?'warn':'ok',`Importati ${ok} giorni${conEventi?` e ${newEv.length} movimenti`:` (movimenti esistenti conservati: ${eventi.length})`} nell'anno ${finalAnno}${skip?` (${skip} righe ignorate)`:''}.`);
+    }catch(err){
+      showAlert('import-result','bad',`Errore importazione: ${err.message}`);
+    }
+    ev.target.value='';
+  };
+  reader.readAsText(file,'UTF-8');
+}
+
+// ── EVENTI ───────────────────────────────────────────────────────
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.getElementById('scr-'+t.dataset.tab).classList.add('active');
+    t.classList.add('active');
+    if(t.dataset.tab==='oggi')renderOggi();
+    if(t.dataset.tab==='mese')renderMese();
+    if(t.dataset.tab==='verifica')renderVerifica();
+  });
+});
+
+$('prev-mv').addEventListener('click',()=>{viewMeseVerifica=Math.max(0,viewMeseVerifica-1);verificaEditMode=false;renderVerifica();});
+$('next-mv').addEventListener('click',()=>{viewMeseVerifica=Math.min(11,viewMeseVerifica+1);verificaEditMode=false;renderVerifica();});
+
+$('prev-m').addEventListener('click',()=>{viewMese=Math.max(0,viewMese-1);renderMese();});
+$('next-m').addEventListener('click',()=>{viewMese=Math.min(11,viewMese+1);renderMese();});
+$('btn-salva-cfg').addEventListener('click',()=>{salvaConfig();flashBtn('btn-salva-cfg','✓ Salvato!');});
+$('btn-salva-piano').addEventListener('click',()=>{salvaConfig();flashBtn('btn-salva-piano','✓ Salvato!');});
+$('btn-export').addEventListener('click',esportaCSV);
+$('btn-import').addEventListener('click',()=>$('file-input').click());
+$('file-input').addEventListener('change',importaCSV);
+$('btn-add-ev').addEventListener('click',aggiungiEvento);
+$('btn-reset').addEventListener('click',()=>{
+  const btn=$('btn-reset');
+  if(btn.dataset.conferma!=='1'){
+    btn.dataset.conferma='1';
+    btn.textContent='⚠ Tocca ancora per confermare il reset';
+    btn.style.opacity='0.7';
+    setTimeout(()=>{btn.dataset.conferma='';btn.textContent='Reset dati anno corrente';btn.style.opacity='';},3000);
+    return;
+  }
+  btn.dataset.conferma='';btn.textContent='Reset dati anno corrente';btn.style.opacity='';
+  // Cancella solo giorni e movimenti dell'anno: le impostazioni restano.
+  giorni={};eventi=[];
+  save();renderAll();
+  showAlert('import-result','ok',`Giorni e movimenti ${cfg.anno} cancellati. Impostazioni invariate.`);
+});
+$('overlay').addEventListener('click',closeSheet);
+$('btn-clear').addEventListener('click',clearStato);
+
+// Stato buttons: click normale per P/F/R; per RL e FS tap breve = giornata intera, tap lungo = pannello ore
+document.querySelectorAll('.stato-btn').forEach(b=>{
+  const s=b.dataset.s;
+  if(s!=='RL'&&s!=='FS'){
+    b.addEventListener('click',()=>setStato(s));
+    return;
+  }
+  let timer=null,longPress=false,startX=0,startY=0,moved=false;
+  const LONG_MS=450;
+  const openHours=()=>{
+    longPress=true;
+    apriPannelloOre(s,null);
+    if(navigator.vibrate)navigator.vibrate(20);
+  };
+  const start=(x,y)=>{
+    longPress=false;moved=false;startX=x;startY=y;
+    timer=setTimeout(openHours,LONG_MS);
+  };
+  const move=(x,y)=>{
+    if(Math.abs(x-startX)>8||Math.abs(y-startY)>8){
+      moved=true;
+      if(timer){clearTimeout(timer);timer=null;}
+    }
+  };
+  const end=()=>{
+    if(timer){clearTimeout(timer);timer=null;}
+    if(!longPress&&!moved){setStato(s);} // tap breve = giornata intera
+  };
+  const cancel=()=>{if(timer){clearTimeout(timer);timer=null;}};
+
+  b.addEventListener('touchstart',e=>{start(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+  b.addEventListener('touchmove',e=>{move(e.touches[0].clientX,e.touches[0].clientY);},{passive:true});
+  b.addEventListener('touchend',e=>{e.preventDefault();end();});
+  b.addEventListener('touchcancel',cancel);
+  // Fallback mouse (desktop / alcuni browser Android)
+  b.addEventListener('mousedown',e=>start(e.clientX,e.clientY));
+  b.addEventListener('mousemove',e=>{if(e.buttons)move(e.clientX,e.clientY);});
+  b.addEventListener('mouseup',end);
+  b.addEventListener('mouseleave',cancel);
+});
+
+// Bottoni ore
+document.querySelectorAll('.h-btn').forEach(b=>{
+  b.addEventListener('click',()=>setStatoOre(+b.dataset.h));
+});
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
+
+load();renderAll();
+</script>
+</body>
+</html>
